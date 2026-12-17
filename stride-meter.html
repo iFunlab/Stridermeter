@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stride Meter</title>
+<meta name="claude:search" content="A walking distance meter and unit converter that runs in the browser. Press start and walk: it measures distance with GPS or by counting steps and shows it in meters, kilometers, centimeters, feet, miles and many more units. A converter switches lengths between metric, smaller than a centimeter, imperial, nautical and astronomical units. Modern glass look with light and dark themes. Similar to a pedometer or tape measure app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg1:#f3f6ff;--bg2:#e4eaff;--card:rgba(255,255,255,.7);--bd:rgba(80,100,160,.18);--tx:#141a33;--mu:#5b6486;--ac:#5b5bff;--ac2:#00b89f;--sh:0 10px 36px rgba(60,70,140,.14);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#0b0e1f;--bg2:#171b3d;--card:rgba(255,255,255,.06);--bd:rgba(255,255,255,.12);--tx:#eef1ff;--mu:#9aa3c7;--ac:#7c7cff;--ac2:#2ee6c5;--sh:0 10px 36px rgba(0,0,0,.45);color-scheme:dark}}
+:root[data-theme="dark"]{--bg1:#0b0e1f;--bg2:#171b3d;--card:rgba(255,255,255,.06);--bd:rgba(255,255,255,.12);--tx:#eef1ff;--mu:#9aa3c7;--ac:#7c7cff;--ac2:#2ee6c5;--sh:0 10px 36px rgba(0,0,0,.45);color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-padding-top:env(safe-area-inset-top,0px);background:var(--bg1)}
+body{margin:0;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tx);background:radial-gradient(800px 500px at 85% -10%,color-mix(in srgb,var(--ac) 30%,transparent),transparent),radial-gradient(700px 500px at -10% 35%,color-mix(in srgb,var(--ac2) 22%,transparent),transparent),linear-gradient(160deg,var(--bg1),var(--bg2));background-attachment:fixed}
+.app{max-width:480px;margin:0 auto;padding:18px 16px 40px}
+header{display:flex;gap:12px;align-items:center;margin-bottom:16px}
+.logo{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:24px;background:linear-gradient(135deg,var(--ac),var(--ac2));box-shadow:0 6px 18px color-mix(in srgb,var(--ac) 40%,transparent)}
+h1{margin:0;font-size:22px;letter-spacing:-.02em}header p{margin:0;color:var(--mu);font-size:13px}
+h3{margin:0 0 10px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:16px;margin-bottom:14px;box-shadow:var(--sh);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.center{text-align:center}
+.seg{display:flex;gap:4px;padding:4px;background:var(--card);border:1px solid var(--bd);border-radius:16px;margin-bottom:14px}
+.seg button{flex:1;border:0;background:none;color:var(--mu);font-weight:700;font-size:15px;font-family:inherit;padding:10px;border-radius:12px;cursor:pointer}
+.seg .on{color:#fff;background:linear-gradient(135deg,var(--ac),var(--ac2));box-shadow:0 4px 14px color-mix(in srgb,var(--ac) 40%,transparent)}
+.seg.sm{margin:0}
+.orb{position:relative;width:min(74vw,290px);aspect-ratio:1;margin:6px auto 18px;border-radius:50%;transition:filter .4s}
+.orb::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,var(--ac),var(--ac2),var(--ac))}
+.orb.on{filter:drop-shadow(0 0 26px color-mix(in srgb,var(--ac) 65%,transparent))}
+.orb.on::before{animation:spin 3.5s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.core{position:absolute;inset:7px;border-radius:50%;background:var(--bg1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.lab{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mu)}
+.big{font-size:clamp(34px,11vw,52px);font-weight:800;letter-spacing:-.03em;line-height:1.05;max-width:90%;word-break:break-all;background:linear-gradient(135deg,var(--ac),var(--ac2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+select,input{width:100%;font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:11px 12px;outline:none}
+select:focus,input:focus{border-color:var(--ac)}
+#unit{width:auto;max-width:78%;padding:7px 12px;font-weight:700;border-radius:999px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.stats b{display:block;font-size:20px}.stats span{font-size:12px;color:var(--mu)}
+.row{display:flex;gap:10px}
+.btn{flex:1;padding:15px;border-radius:16px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-weight:700;font-size:16px;font-family:inherit;cursor:pointer}
+.btn.pri{flex:2;border:0;color:#fff;background:linear-gradient(135deg,var(--ac),var(--ac2));box-shadow:0 8px 22px color-mix(in srgb,var(--ac) 38%,transparent)}
+.btn:active{transform:scale(.97)}
+.st{margin:12px 0 0;font-size:13px;color:var(--mu);min-height:1.2em}
+.sbox{display:flex;gap:10px;align-items:end;margin-top:12px}
+.sbox label{flex:1}
+label{display:block;font-size:12px;color:var(--mu);margin:0 0 5px;font-weight:600}
+.grid4{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.tile{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:14px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.tile b{display:block;font-size:20px;word-break:break-all}.tile span{font-size:12px;color:var(--mu)}
+canvas{width:100%;height:200px;display:block;border-radius:14px;background:color-mix(in srgb,var(--bg1) 60%,transparent)}
+.pair{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:end;margin:14px 0}
+.icon{width:44px;height:44px;border-radius:50%;border:0;color:#fff;font-size:20px;cursor:pointer;background:linear-gradient(135deg,var(--ac),var(--ac2))}
+.res{padding:14px;border-radius:16px;background:color-mix(in srgb,var(--ac) 10%,transparent)}
+.res span{display:block;font-size:30px;font-weight:800;word-break:break-all;letter-spacing:-.02em}
+.res small{color:var(--mu)}
+.r{display:flex;justify-content:space-between;gap:12px;width:100%;padding:10px 4px;border:0;border-bottom:1px solid var(--bd);background:none;color:var(--tx);font:inherit;text-align:left;cursor:pointer}
+.r:last-child{border-bottom:0}.r b{text-align:right;word-break:break-all}.r.on b{color:var(--ac)}
+.r span{color:var(--mu)}
+.cam{position:relative;width:100%;aspect-ratio:3/4;max-height:62vh;border-radius:18px;overflow:hidden;background:#05070f;display:grid;place-items:center;color:#9aa3c7;font-size:14px}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.xh{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.4),0 0 14px var(--ac2);pointer-events:none}
+.xh::before,.xh::after{content:"";position:absolute;background:#fff;left:50%;top:50%}
+.xh::before{width:2px;height:72px;margin:-36px 0 0 -1px}
+.xh::after{height:2px;width:72px;margin:-1px 0 0 -36px}
+.hud{position:absolute;left:10px;right:10px;bottom:10px;padding:10px 12px;border-radius:14px;background:rgba(10,14,30,.65);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font-size:14px;font-weight:600;text-align:center}
+.md{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(5,8,20,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.mc{width:100%;max-width:380px;background:var(--bg1);border:1px solid var(--bd);border-radius:24px;padding:22px;box-shadow:var(--sh)}
+.mc h2{margin:0 0 8px;font-size:20px}.mc p{margin:0 0 16px;color:var(--mu);font-size:14px}.mc input{margin-bottom:14px}
+</style>
+</head>
+<body>
+<main class="app">
+<header><div class="logo">📏</div><div><h1>Stride Meter</h1><p>Walk it. Measure it. Convert it.</p></div></header>
+<nav class="seg" id="tabs"><button class="on" data-t="m">Walk</button><button data-t="k">Camera</button><button data-t="c">Convert</button></nav>
+
+<div class="card" id="ban" hidden><b>Sensors are blocked here</b><p class="st">Claude’s viewer doesn’t let embedded pages use GPS, camera or motion sensors. Host this page on any HTTPS site to use them.</p><button class="btn pri" id="banb" style="width:100%">How to turn them on</button></div>
+
+<section id="m">
+ <div class="card center">
+  <div class="orb" id="orb"><div class="core"><span class="lab" id="lab">Ready</span><div class="big" id="big">0.00</div><select id="unit" aria-label="Display unit"></select></div></div>
+  <div class="stats"><div><b id="tm">0:00</b><span>Time</span></div><div><b id="sp">0.0</b><span>km/h</span></div><div><b id="x3">–</b><span id="x3l">GPS accuracy</span></div></div>
+  <div class="row"><button class="btn pri" id="go">Start walking</button><button class="btn" id="rs">Reset</button></div>
+  <button class="btn" id="wconv" style="width:100%;margin-top:10px">Open in converter</button>
+  <p class="st" id="st" aria-live="polite">Press start and walk. Keep this page open.</p>
+ </div>
+ <div class="card"><h3>Tracking method</h3>
+  <div class="seg sm" id="modes"><button class="on" data-md="g">GPS (outdoors)</button><button data-md="s">Steps</button></div>
+  <div id="sbox" hidden><div class="sbox"><label>Stride length (cm)<input id="stride" type="number" inputmode="decimal" value="75" min="20" max="200"></label><label>Your height (cm)<input id="ht" type="number" inputmode="decimal" placeholder="optional"></label></div><div class="row" style="margin-top:10px"><button class="btn" id="plus">+1 step</button><button class="btn" id="est">Stride from height</button></div><button class="btn pri" id="cal" style="width:100%;margin-top:10px">Calibrate for accuracy</button><p class="st" id="cst"></p></div>
+ </div>
+ <div class="grid4" id="tiles"></div>
+ <div class="card" id="trailc"><h3>Your path</h3><canvas id="cv"></canvas></div>
+</section>
+
+<section id="k" hidden>
+ <div class="card">
+  <div class="cam"><span id="kph">Camera preview</span><video id="vid" playsinline muted autoplay></video><div class="xh" id="xh" hidden></div><div class="hud" id="hud" hidden></div></div>
+  <div class="row" style="margin-top:12px"><button class="btn pri" id="kgo">Start camera</button><button class="btn" id="kr">Reset</button></div>
+  <p class="st" id="kst"></p>
+ </div>
+ <div class="card"><h3>Settings</h3><div class="sbox" style="margin-top:0"><label>Phone height from ground (cm)<input id="hh" type="number" inputmode="decimal" value="140" min="30" max="250"></label><label>Show distance in<select id="kunit"></select></label></div></div>
+ <div class="card center" id="kres" hidden><h3>Distance between points</h3><div class="big" id="kbig">0</div><button class="btn" id="kconv" style="margin-top:14px;width:100%">Open in converter</button></div>
+ <div id="kall"></div>
+</section>
+
+<section id="c" hidden>
+ <div class="card">
+  <label for="inp">Value</label><input id="inp" type="number" inputmode="decimal" step="any" value="1">
+  <div class="pair"><div><label for="fr">From</label><select id="fr"></select></div><button class="icon" id="sw" aria-label="Swap units">⇅</button><div><label for="to">To</label><select id="to"></select></div></div>
+  <div class="res"><span id="rv">–</span><small id="rl"></small></div>
+ </div>
+ <div id="all"></div>
+</section>
+</main>
+<div class="md" id="md" hidden><div class="mc"><h2 id="mt"></h2><p id="mb"></p><input id="min" type="text" inputmode="decimal" hidden><div class="row"><button class="btn" id="mno">Not now</button><button class="btn pri" id="mok">Allow</button></div></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const C=[
+["Metric",[["Kilometer","km",1e3],["Meter","m",1],["Decimeter","dm",.1],["Centimeter","cm",.01]]],
+["Smaller than a centimeter",[["Millimeter","mm",1e-3],["Micrometer","µm",1e-6],["Nanometer","nm",1e-9],["Angstrom","Å",1e-10],["Picometer","pm",1e-12]]],
+["Imperial / US",[["Mile","mi",1609.344],["Furlong","fur",201.168],["Chain","ch",20.1168],["Yard","yd",.9144],["Foot","ft",.3048],["Inch","in",.0254],["Thou (mil)","mil",2.54e-5]]],
+["Nautical",[["Nautical mile","nmi",1852],["Cable","cb",185.2],["Fathom","ftm",1.8288]]],
+["Astronomical",[["Astronomical unit","au",1.495978707e11],["Light year","ly",9.4607304725808e15],["Parsec","pc",3.0856775814914e16]]]
+];
+const F={};C.forEach(([g,a])=>a.forEach(([n,s,f])=>F[s]=[n,f]));
+const fillSel=(el,def)=>{el.innerHTML=C.map(([g,a])=>`<optgroup label="${g}">`+a.map(([n,s])=>`<option value="${s}">${n} (${s})</option>`).join("")+`</optgroup>`).join("");el.value=def};
+const fm=n=>{if(!isFinite(n))return"–";if(n===0)return"0";const a=Math.abs(n);if(a>=1e12||a<1e-6)return n.toExponential(4).replace("e+","e");return n.toLocaleString(undefined,{maximumSignificantDigits:9})};
+const bf=n=>{const a=Math.abs(n);if(a>=1e9||(a>0&&a<1e-3))return n.toExponential(3).replace("e+","e");const d=a<1?4:a<1000?2:1;return n.toLocaleString(undefined,{minimumFractionDigits:Math.min(2,d),maximumFractionDigits:d})};
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+fillSel($("unit"),"m");fillSel($("fr"),"ft");fillSel($("to"),"cm");
+
+let dist=0,run=false,acc0=0,t0=0,mode="g",wid=null,last=null,org=null,pts=[],steps=0,avg=9.8,lastStep=0,wl=null,tick=null,ac="–";
+const say=t=>$("st").textContent=t;
+const el=()=>acc0+(run?Date.now()-t0:0);
+
+function xy(q){return[(q.lon-org.lon)*111320*Math.cos(org.lat*Math.PI/180),(q.lat-org.lat)*110540]}
+function hav(a,b){const R=6371008.8,r=Math.PI/180,x=Math.sin((b.lat-a.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((b.lon-a.lon)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+
+function onPos(p){
+ const c=p.coords,q={lat:c.latitude,lon:c.longitude,t:p.timestamp};ac=Math.round(c.accuracy)+" m";
+ if(c.accuracy>30){say("Waiting for a stronger GPS signal…");$("lab").textContent="Finding GPS";render();return}
+ say("Tracking your walk. Keep moving.");$("lab").textContent="Tracking";
+ if(!org)org=q;
+ if(!last){last=q;pts.push(xy(q));render();return}
+ const d=hav(last,q),dt=(q.t-last.t)/1000;
+ if(d<Math.max(2,c.accuracy*.4)||(dt>0&&d/dt>12)){render();return}
+ dist+=d;last=q;pts.push(xy(q));render();
+}
+function onErr(e){
+ if(e.code===1){say("Location is blocked. Allow location access for this page, or switch to Steps mode.");pause()}
+ else say("Couldn’t get a GPS fix. Try again outdoors with a clear sky.");
+}
+function onMotion(e){
+ const a=e.accelerationIncludingGravity;if(!a)return;
+ const m=Math.hypot(a.x||0,a.y||0,a.z||0);avg=avg*.95+m*.05;lp=lp*.6+m*.4;mx=Math.max(mx,lp);mn=Math.min(mn,lp);
+ const now=performance.now();
+ if(lp>prev)up=true;
+ else if(lp<prev&&up){up=false;if(prev-avg>1.5&&now-lastStep>280){lastStep=now;const amp=mx-mn;mx=-1e9;mn=1e9;stepDone(amp)}}
+ prev=lp;
+}
+let lp=9.8,prev=9.8,up=false,mx=-1e9,mn=1e9,Kc=null,cal=null;
+/* Per-step length: Weinberg model (stride is proportional to (max-min acceleration)^0.25), scaled by a personal constant Kc from calibration. Without calibration a fixed stride is used. */
+function stepDone(amp){
+ if(amp!=null&&amp<2)return;
+ const f=amp==null?1.4:Math.pow(amp,.25);
+ if(cal){cal.n++;cal.s+=f;$("cst").textContent="Calibrating "+cal.D+" m: "+cal.n+" steps counted. Tap Finish when you reach the end.";return}
+ steps++;dist+=Kc?Kc*f:(parseFloat($("stride").value)||75)/100;render();
+}
+function addStep(){stepDone(null)}
+
+async function start(){
+ if(mode==="s"){
+  if(cal){$("cst").textContent="Finish the calibration first.";return}
+  if(!(await ensure("mot"))){say("Motion access is needed to count steps. You can still tap +1 step.");return}
+  
+  addEventListener("devicemotion",onMotion);
+  say("Counting steps. Carry your phone while you walk, or tap +1 step.");$("lab").textContent="Counting";
+ }else{
+  if(!navigator.geolocation){say("GPS isn’t available here. Try Steps mode.");return}
+  if(!(await ensure("geo")))return;
+  wid=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  say("Finding your position…");$("lab").textContent="Finding GPS";
+ }
+ run=true;t0=Date.now();tick=setInterval(render,250);
+ try{wl=await navigator.wakeLock?.request("screen")}catch(e){}
+ ui();
+}
+function pause(){
+ if(!run)return;
+ acc0+=Date.now()-t0;run=false;clearInterval(tick);
+ if(wid!=null){navigator.geolocation.clearWatch(wid);wid=null}
+ removeEventListener("devicemotion",onMotion);
+ try{wl?.release()}catch(e){}wl=null;last=null;
+ $("lab").textContent="Paused";ui();render();
+}
+function reset(){
+ pause();dist=0;acc0=0;steps=0;pts=[];org=null;last=null;ac="–";
+ $("lab").textContent="Ready";say("Press start and walk. Keep this page open.");ui();render();
+}
+function ui(){$("go").textContent=run?"Pause":(dist>0?"Resume":"Start walking");$("orb").classList.toggle("on",run)}
+
+function render(){
+ const f=F[$("unit").value][1];$("big").textContent=bf(dist/f);
+ $("tiles").innerHTML=[["m","Meters"],["km","Kilometers"],["ft","Feet"],["mi","Miles"]].map(([s,n])=>`<div class="tile"><b>${fm(dist/F[s][1])}</b><span>${n}</span></div>`).join("");
+ const e=el()/1000,h=Math.floor(e/3600),m=Math.floor(e%3600/60),s=Math.floor(e%60);
+ $("tm").textContent=(h?h+":"+String(m).padStart(2,"0"):m)+":"+String(s).padStart(2,"0");
+ $("sp").textContent=e>2?(dist/e*3.6).toFixed(1):"0.0";
+ $("x3").textContent=mode==="g"?ac:steps;
+ if(mode==="g")draw();
+}
+function draw(){
+ const cv=$("cv"),x=cv.getContext("2d"),d=devicePixelRatio||1,w=cv.width=cv.clientWidth*d,h=cv.height=cv.clientHeight*d;
+ x.clearRect(0,0,w,h);
+ if(pts.length<2){x.fillStyle=css("--mu");x.font=`${14*d}px system-ui`;x.textAlign="center";x.fillText("Your route will appear here",w/2,h/2);return}
+ const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),e=Math.max(...ys),pad=26*d;
+ const s=Math.min((w-2*pad)/Math.max(b-a,5),(h-2*pad)/Math.max(e-c,5));
+ const X=p=>pad+(p[0]-a)*s+((w-2*pad)-(b-a)*s)/2,Y=p=>h-pad-(p[1]-c)*s-((h-2*pad)-(e-c)*s)/2;
+ const g=x.createLinearGradient(0,0,w,0);g.addColorStop(0,css("--ac"));g.addColorStop(1,css("--ac2"));
+ x.lineWidth=4*d;x.lineCap=x.lineJoin="round";x.strokeStyle=g;x.beginPath();
+ pts.forEach((p,i)=>i?x.lineTo(X(p),Y(p)):x.moveTo(X(p),Y(p)));x.stroke();
+ [[pts[0],css("--ac")],[pts[pts.length-1],css("--ac2")]].forEach(([p,col])=>{x.fillStyle=col;x.beginPath();x.arc(X(p),Y(p),7*d,0,7);x.fill()});
+}
+
+function conv(){
+ const v=parseFloat($("inp").value),a=$("fr").value,b=$("to").value,ok=isFinite(v);
+ $("rv").textContent=ok?fm(v*F[a][1]/F[b][1]):"–";$("rl").textContent=F[b][0]+" ("+b+")";
+ $("all").innerHTML=ok?C.map(([g,u])=>`<div class="card"><h3>${g}</h3>`+u.map(([n,s,f])=>`<button class="r${s===b?" on":""}" data-s="${s}"><span>${n}</span><b>${fm(v*F[a][1]/f)} ${s}</b></button>`).join("")+`</div>`).join(""):"";
+}
+
+$("go").onclick=()=>run?pause():start();
+$("rs").onclick=reset;
+$("plus").onclick=addStep;
+$("unit").onchange=render;
+$("tabs").onclick=e=>{const t=e.target.dataset.t;if(!t)return;[...$("tabs").children].forEach(b=>b.classList.toggle("on",b===e.target));["m","k","c"].forEach(i=>$(i).hidden=i!==t);if(t==="c")conv();else if(t==="m")render();if(t!=="k")kLeave()};
+$("modes").onclick=e=>{const md=e.target.dataset.md;if(!md||md===mode)return;pause();mode=md;[...$("modes").children].forEach(b=>b.classList.toggle("on",b===e.target));
+ $("sbox").hidden=mode!=="s";$("trailc").hidden=mode!=="g";$("x3l").textContent=mode==="g"?"GPS accuracy":"Steps";
+ say(mode==="g"?"GPS works best outdoors. Press start and walk.":"Set your stride length, then press start and walk.");render()};
+["inp","fr","to"].forEach(i=>$(i).oninput=conv);
+$("sw").onclick=()=>{const a=$("fr").value;$("fr").value=$("to").value;$("to").value=a;conv()};
+$("all").onclick=e=>{const b=e.target.closest(".r");if(b){$("to").value=b.dataset.s;conv()}};
+addEventListener("resize",()=>mode==="g"&&!$("m").hidden&&draw());
+
+/* Camera: ground-plane measurement from phone height and tilt */
+fillSel($("kunit"),"m");
+let ks=0,cs=null,dir=null,P1=null,P2=null,K=0;
+const rows=m=>C.map(([g,u])=>`<div class="card"><h3>${g}</h3>`+u.map(([n,s,f])=>`<div class="r"><span>${n}</span><b>${fm(m/f)} ${s}</b></div>`).join("")+`</div>`).join("");
+const kt=m=>{const u=$("kunit").value;return bf(m/F[u][1])+" "+u};
+const KB=["Start camera","Set start point","Set end point","Measure again"];
+const KM=["Stand where you can see both spots on the ground. Hold the phone upright at a steady height and stay in one place.","Point the crosshair at the START spot on the ground, then tap Set start point.","Now turn on the spot (don’t walk) and aim at the END spot, then tap Set end point.","Done. Tap Measure again to pick a new pair of points."];
+function onOri(e){
+ if(e.beta==null)return;
+ const r=Math.PI/180,a=(e.alpha||0)*r,b=e.beta*r,g=e.gamma*r;
+ const v=[-(Math.cos(a)*Math.sin(g)+Math.sin(a)*Math.sin(b)*Math.cos(g)),-(Math.sin(a)*Math.sin(g)-Math.cos(a)*Math.sin(b)*Math.cos(g)),-Math.cos(b)*Math.cos(g)];
+ dir=dir?dir.map((c,i)=>c+(v[i]-c)*.3):v;kHud();
+}
+function gp(){
+ if(!dir)return null;
+ const [x,y,z]=dir,dep=Math.asin(-z/Math.hypot(x,y,z)),h=Math.hypot(x,y);
+ if(dep<.05)return null;
+ const d=Math.min(($("hh").value/100||1.4)/Math.tan(dep),200);
+ return h<1e-6?[0,0]:[d*x/h,d*y/h];
+}
+function kHud(){
+ if(ks<1)return;const p=gp();
+ $("hud").textContent=ks===3?"Measured: "+kt(K):!p?"Aim lower, at the ground":ks===1?"You → crosshair: "+kt(Math.hypot(...p)):"Start → crosshair: "+kt(Math.hypot(p[0]-P1[0],p[1]-P1[1]));
+}
+function kui(){
+ $("kgo").textContent=KB[ks];$("kst").textContent=KM[ks];
+ $("kph").hidden=!!cs;$("hud").hidden=$("xh").hidden=!cs;
+ $("kres").hidden=ks!==3;
+ if(ks===3){$("kbig").textContent=kt(K);$("kall").innerHTML=rows(K)}else $("kall").innerHTML="";
+ kHud();
+}
+async function camOn(){
+ if(!(await ensure("cam"))||!(await ensure("mot")))return false;
+ 
+ try{cs=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});$("vid").srcObject=cs;await $("vid").play().catch(()=>{})}
+ catch(e){$("kst").textContent="Camera is blocked or unavailable. Allow camera access for this page, or open the page directly in your browser.";return false}
+ addEventListener("deviceorientation",onOri);
+ setTimeout(()=>{if(cs&&!dir)$("kst").textContent="No motion sensor data yet. Allow motion access and use a phone."},2000);
+ return true;
+}
+function camOff(){cs?.getTracks().forEach(t=>t.stop());cs=null;$("vid").srcObject=null;removeEventListener("deviceorientation",onOri);dir=null}
+function kLeave(){camOff();if(ks<3)ks=0;kui()}
+$("kgo").onclick=async()=>{
+ if(!cs&&!(await camOn()))return;
+ if(ks===0)ks=1;
+ else if(ks===3){P1=P2=null;ks=1}
+ else{
+  const p=gp();
+  if(!p){$("kst").textContent="Aim lower: point at the ground, a few degrees below the horizon.";return}
+  if(ks===1){P1=p;ks=2}else{P2=p;ks=3;K=Math.hypot(P2[0]-P1[0],P2[1]-P1[1])}
+ }
+ kui();
+};
+$("kr").onclick=()=>{camOff();ks=0;P1=P2=null;kui()};
+$("kunit").onchange=kui;
+$("hh").oninput=kHud;
+
+/* In-page permission popup, shown on button click when access isn't granted yet */
+function modal(t,b,ok,inp,fn){return new Promise(r=>{
+ $("mt").textContent=t;$("mb").textContent=b;$("min").hidden=inp==null;if(inp!=null)$("min").value=inp;
+ $("mok").textContent=ok;$("mno").hidden=ok==="Got it";$("md").hidden=false;
+ const done=v=>{$("md").hidden=true;r(v)};
+ $("mno").onclick=()=>done(null);
+ $("mok").onclick=async()=>{$("mok").disabled=true;let v=true;if(fn)v=await fn();else if(inp!=null)v=$("min").value;$("mok").disabled=false;done(v)};
+})}
+const okP={};
+const FT={geo:["geolocation","GPS"],cam:["camera","camera"],mot:["accelerometer","motion sensors"]};
+function pol(f){try{const p=document.permissionsPolicy||document.featurePolicy;return p?p.allowsFeature(f):true}catch(e){return true}}
+async function embedded(feat){
+ const u=/^https?:/.test(location.href)?location.href:"";
+ const r=await modal("Sensors need a standalone page","Claude’s viewer doesn’t allow embedded pages to use the "+feat+", so your browser can’t show its permission prompt here. The address of this page only reopens the viewer, so save the page with the download icon in the viewer’s toolbar and upload it to any HTTPS host (for example Netlify Drop, GitHub Pages or tiiny.host). The Allow popup works once you open the page from there.","Got it");
+ if(r===false)await modal("Copy the address","Your browser stopped the new tab. Copy this address and paste it into Chrome or Brave.","Copy",u,async()=>{try{await navigator.clipboard.writeText(u)}catch(e){$("min").select()}return true});
+}
+if(!pol("geolocation")||!pol("camera")||!pol("accelerometer"))$("ban").hidden=false;
+$("banb").onclick=()=>embedded("camera, GPS and motion sensors");
+const PM={
+ geo:["Allow location access?","Stride Meter uses GPS to measure how far you walk. Your position stays on your device.",()=>new Promise(r=>navigator.geolocation?navigator.geolocation.getCurrentPosition(()=>r(true),e=>r(e.code!==1),{timeout:20000,enableHighAccuracy:true}):r(false))],
+ cam:["Allow camera access?","The camera shows the ground so you can aim at your start and end points. Video stays on your device.",async()=>{try{(await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}}})).getTracks().forEach(t=>t.stop());return true}catch(e){return false}}],
+ mot:["Allow motion sensors?","Motion sensors count your steps and read the phone tilt. Nothing leaves your device.",async()=>{try{for(const D of[window.DeviceMotionEvent,window.DeviceOrientationEvent])if(D&&typeof D.requestPermission==="function"&&await D.requestPermission()!=="granted")return false;return true}catch(e){return false}}]
+};
+async function ensure(k){
+ if(okP[k])return true;
+ if(!pol(FT[k][0])){await embedded(FT[k][1]);return false}
+ if(k==="mot"&&!(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==="function"))return true;
+ const [t,b,fn]=PM[k];
+ let st="prompt";
+ if(k!=="mot")try{st=(await navigator.permissions.query({name:k==="geo"?"geolocation":"camera"})).state}catch(e){}
+ if(st==="granted")return okP[k]=true;
+ if(st==="denied"){await modal("Access is blocked","Your browser has this blocked for the page. Open your browser’s site settings (the icon next to the address, or Settings, then Site settings), allow it, then try again.","Got it");return false}
+ const r=await modal(t,b,"Allow",null,fn);
+ if(r===true)return okP[k]=true;
+ if(r===false)await modal("Permission not granted","Without it this feature can’t work. Allow it in your browser’s site settings and try again.","Got it");
+ return false;
+}
+
+/* Step calibration, height estimate, send to converter */
+const clearCal=()=>{Kc=null;try{localStorage.removeItem("sm.cal")}catch(e){}};
+$("stride").oninput=()=>{clearCal();$("cst").textContent="Using a fixed stride of "+$("stride").value+" cm."};
+$("est").onclick=()=>{
+ const h=parseFloat($("ht").value);
+ if(!(h>50)){$("cst").textContent="Enter your height in cm first.";return}
+ $("stride").value=Math.round(h*.414);clearCal();
+ $("cst").textContent="Stride set to "+$("stride").value+" cm (height × 0.414). Calibrating is more accurate.";
+};
+function finishCal(){
+ removeEventListener("devicemotion",onMotion);
+ const c=cal;cal=null;$("cal").textContent="Calibrate for accuracy";
+ if(c.n<5){$("cst").textContent="Only "+c.n+" steps were counted. Walk the full distance and try again.";return}
+ Kc=c.D/c.s;const st=Math.round(c.D/c.n*100);$("stride").value=st;
+ try{localStorage.setItem("sm.cal",JSON.stringify({K:Kc,stride:st}))}catch(e){}
+ $("cst").textContent="Calibrated: "+c.n+" steps over "+c.D+" m, average stride "+st+" cm. Distance now adapts to your pace.";
+}
+$("cal").onclick=async()=>{
+ if(cal){finishCal();return}
+ if(run)pause();
+ const v=await modal("Calibrate your steps","Mark a known distance (a tape, a track or any measured path). Enter it in meters, tap Start, walk exactly that distance at your normal pace, then tap Finish.","Start","20");
+ const D=parseFloat(v);if(!(D>0))return;
+ if(!(await ensure("mot")))return;
+ cal={D,n:0,s:0};addEventListener("devicemotion",onMotion);
+ $("cal").textContent="Finish calibration";
+ $("cst").textContent="Calibrating "+D+" m: walk now. Steps are counted automatically.";
+};
+$("wconv").onclick=()=>{const u=$("unit").value;$("inp").value=+(dist/F[u][1]).toPrecision(8);$("fr").value=u;$("tabs").querySelector('[data-t="c"]').click()};
+try{const s=JSON.parse(localStorage.getItem("sm.cal"));if(s&&s.K>0){Kc=s.K;$("stride").value=s.stride}}catch(e){}
+$("cst").textContent=Kc?"Using your saved calibration ("+$("stride").value+" cm average stride).":"Using a fixed stride of "+$("stride").value+" cm. Calibrate once for the best accuracy.";
+$("kconv").onclick=()=>{const u=$("kunit").value;$("inp").value=+(K/F[u][1]).toPrecision(8);$("fr").value=u;$("tabs").querySelector('[data-t="c"]').click()};
+kui();
+render();ui();
+</script>
+</body>
+</html>
