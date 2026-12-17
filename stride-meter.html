@@ -252,7 +252,7 @@ function onOri(e){
  if(e.beta==null)return;
  const r=Math.PI/180,a=(e.alpha||0)*r,b=e.beta*r,g=e.gamma*r;
  const v=[-(Math.cos(a)*Math.sin(g)+Math.sin(a)*Math.sin(b)*Math.cos(g)),-(Math.sin(a)*Math.sin(g)-Math.cos(a)*Math.sin(b)*Math.cos(g)),-Math.cos(b)*Math.cos(g)];
- dir=dir?dir.map((c,i)=>c+(v[i]-c)*.3):v;kHud();
+ const first=!dir;dir=dir?dir.map((c,i)=>c+(v[i]-c)*.3):v;if(first)kui();kHud();
 }
 function gp(){
  if(!dir)return null;
@@ -273,12 +273,13 @@ function kui(){
  kHud();
 }
 async function camOn(){
- if(!(await ensure("cam"))||!(await ensure("mot")))return false;
+ if(!(await ensure("cam")))return false;
  
  try{cs=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});$("vid").srcObject=cs;await $("vid").play().catch(()=>{})}
  catch(e){$("kst").textContent="Camera is blocked or unavailable. Allow camera access for this page, or open the page directly in your browser.";return false}
  addEventListener("deviceorientation",onOri);
- setTimeout(()=>{if(cs&&!dir)$("kst").textContent="No motion sensor data yet. Allow motion access and use a phone."},2000);
+ ensure("mot");
+ setTimeout(()=>{if(cs&&!dir)$("kst").textContent="No tilt sensor data yet. Allow Motion sensors in your browser’s site settings (icon left of the address bar, then Permissions), reload the page and try again."},2000);
  return true;
 }
 function camOff(){cs?.getTracks().forEach(t=>t.stop());cs=null;$("vid").srcObject=null;removeEventListener("deviceorientation",onOri);dir=null}
@@ -319,7 +320,14 @@ $("banb").onclick=()=>embedded("camera, GPS and motion sensors");
 const PM={
  geo:["Allow location access?","Stride Meter uses GPS to measure how far you walk. Your position stays on your device.",()=>new Promise(r=>navigator.geolocation?navigator.geolocation.getCurrentPosition(()=>r(true),e=>r(e.code!==1),{timeout:20000,enableHighAccuracy:true}):r(false))],
  cam:["Allow camera access?","The camera shows the ground so you can aim at your start and end points. Video stays on your device.",async()=>{try{(await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}}})).getTracks().forEach(t=>t.stop());return true}catch(e){return false}}],
- mot:["Allow motion sensors?","Motion sensors count your steps and read the phone tilt. Nothing leaves your device.",async()=>{try{for(const D of[window.DeviceMotionEvent,window.DeviceOrientationEvent])if(D&&typeof D.requestPermission==="function"&&await D.requestPermission()!=="granted")return false;return true}catch(e){return false}}]
+ mot:["Allow motion sensors?","Motion sensors count your steps and read the phone tilt. Nothing leaves your device.",async()=>{
+ try{for(const D of[window.DeviceMotionEvent,window.DeviceOrientationEvent])if(D&&typeof D.requestPermission==="function")await D.requestPermission()}catch(e){}
+ return new Promise(r=>{
+  const h=e=>{const a=e.accelerationIncludingGravity;if(e.beta!=null||(a&&a.x!=null))fin(true)};
+  const fin=v=>{removeEventListener("deviceorientation",h);removeEventListener("devicemotion",h);r(v)};
+  addEventListener("deviceorientation",h);addEventListener("devicemotion",h);setTimeout(()=>fin(false),1500);
+ });
+}]
 };
 async function ensure(k){
  if(okP[k])return true;
@@ -332,7 +340,7 @@ async function ensure(k){
  if(st==="denied"){await modal("Access is blocked","Your browser has this blocked for the page. Open your browser’s site settings (the icon next to the address, or Settings, then Site settings), allow it, then try again.","Got it");return false}
  const r=await modal(t,b,"Allow",null,fn);
  if(r===true)return okP[k]=true;
- if(r===false)await modal("Permission not granted","Without it this feature can’t work. Allow it in your browser’s site settings and try again.","Got it");
+ if(r===false)await modal("Permission not granted","Without it this feature can’t work. Allow it in your browser’s site settings (icon left of the address bar, then Permissions), reload the page and try again.","Got it");
  return false;
 }
 
