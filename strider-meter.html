@@ -67,12 +67,17 @@ canvas{width:100%;height:200px;display:block;border-radius:14px;background:color
 .md{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(5,8,20,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .mc{width:100%;max-width:380px;background:var(--bg1);border:1px solid var(--bd);border-radius:24px;padding:22px;box-shadow:var(--sh)}
 .mc h2{margin:0 0 8px;font-size:20px}.mc p{margin:0 0 16px;color:var(--mu);font-size:14px}.mc input{margin-bottom:14px}
+#tabs button{padding:10px 2px;font-size:14px}
+.arov{color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:max(16px,env(safe-area-inset-top)) 16px 16px;pointer-events:none}
+.arov .hud{position:static}
+.arov .row{pointer-events:auto}
+.arov .btn{background:rgba(10,14,30,.7);color:#fff;border-color:rgba(255,255,255,.25)}
 </style>
 </head>
 <body>
 <main class="app">
 <header><div class="logo">📏</div><div><h1>Stride Meter</h1><p>Walk it. Measure it. Convert it.</p></div></header>
-<nav class="seg" id="tabs"><button class="on" data-t="m">Walk</button><button data-t="k">Camera</button><button data-t="c">Convert</button></nav>
+<nav class="seg" id="tabs"><button class="on" data-t="m">Walk</button><button data-t="k">Camera</button><button data-t="sl">Slide</button><button data-t="ar">AR</button><button data-t="c">Convert</button></nav>
 
 <div class="card" id="ban" hidden><b>Sensors are blocked here</b><p class="st">Claude’s viewer doesn’t let embedded pages use GPS, camera or motion sensors. Host this page on any HTTPS site to use them.</p><button class="btn pri" id="banb" style="width:100%">How to turn them on</button></div>
 
@@ -104,6 +109,29 @@ canvas{width:100%;height:200px;display:block;border-radius:14px;background:color
  <div id="kall"></div>
 </section>
 
+<section id="sl" hidden>
+ <div class="card center">
+  <div class="seg sm" id="sax" style="margin-bottom:12px"><button class="on" data-a="h">Horizontal</button><button data-a="v">Vertical</button></div>
+  <canvas id="sc"></canvas>
+  <div class="big" id="sbig" style="margin:12px auto 0">0</div>
+  <div class="sbox"><label>Show distance in<select id="sunit"></select></label></div>
+  <div class="row" style="margin-top:12px"><button class="btn pri" id="sgo">Start sliding</button><button class="btn" id="sr">Reset</button></div>
+  <p class="st" id="sst"></p>
+ </div>
+ <div id="sall"></div>
+</section>
+
+<section id="ar" hidden>
+ <div class="card center">
+  <h3>AR measure</h3>
+  <div class="big" id="arbig" style="margin:0 auto">0</div>
+  <div class="sbox"><label>Show distance in<select id="arunit"></select></label></div>
+  <button class="btn pri" id="argo" style="width:100%;margin-top:12px" disabled>Start AR</button>
+  <p class="st" id="arst"></p>
+ </div>
+ <div id="arall"></div>
+</section>
+
 <section id="c" hidden>
  <div class="card">
   <label for="inp">Value</label><input id="inp" type="number" inputmode="decimal" step="any" value="1">
@@ -113,6 +141,7 @@ canvas{width:100%;height:200px;display:block;border-radius:14px;background:color
  <div id="all"></div>
 </section>
 </main>
+<div class="arov" id="arov" hidden><div class="hud" id="arhud"></div><div class="row"><button class="btn" id="arclr">Clear</button><button class="btn" id="arexit">Exit AR</button></div></div>
 <div class="md" id="md" hidden><div class="mc"><h2 id="mt"></h2><p id="mb"></p><input id="min" type="text" inputmode="decimal" hidden><div class="row"><button class="btn" id="mno">Not now</button><button class="btn pri" id="mok">Allow</button></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -233,7 +262,7 @@ $("go").onclick=()=>run?pause():start();
 $("rs").onclick=reset;
 $("plus").onclick=addStep;
 $("unit").onchange=render;
-$("tabs").onclick=e=>{const t=e.target.dataset.t;if(!t)return;[...$("tabs").children].forEach(b=>b.classList.toggle("on",b===e.target));["m","k","c"].forEach(i=>$(i).hidden=i!==t);if(t==="c")conv();else if(t==="m")render();if(t!=="k")kLeave()};
+$("tabs").onclick=e=>{const t=e.target.dataset.t;if(!t)return;[...$("tabs").children].forEach(b=>b.classList.toggle("on",b===e.target));["m","k","sl","ar","c"].forEach(i=>$(i).hidden=i!==t);if(t==="c")conv();else if(t==="m")render();else if(t==="sl")sui();else if(t==="ar")arCheck();if(t!=="k")kLeave();if(t!=="sl")sStop()};
 $("modes").onclick=e=>{const md=e.target.dataset.md;if(!md||md===mode)return;pause();mode=md;[...$("modes").children].forEach(b=>b.classList.toggle("on",b===e.target));
  $("sbox").hidden=mode!=="s";$("trailc").hidden=mode!=="g";$("x3l").textContent=mode==="g"?"GPS accuracy":"Steps";
  say(mode==="g"?"GPS works best outdoors. Press start and walk.":"Set your stride length, then press start and walk.");render()};
@@ -307,6 +336,117 @@ $("kr").onclick=()=>{camOff();ks=0;P1=P2=wall=null;kui()};
 $("ksurf").onclick=e=>{const v=e.target.dataset.s;if(!v||v===surf)return;surf=v;[...$("ksurf").children].forEach(b=>b.classList.toggle("on",b===e.target));wall=null;P1=P2=null;ks=cs?1:0;kui()};
 $("kunit").onchange=kui;
 $("hh").oninput=kHud;
+
+/* Slide: measure by moving the phone (accelerometer) along one axis, with a rolling scale */
+fillSel($("sunit"),"cm");
+let sax="h",sS=0,sR=[],sv=0,sx=0,sQ=0,sT=0,sArm=0,sg=null,sGot=false;
+const sfmt=m=>{const u=$("sunit").value;return bf(m/F[u][1])+" "+u};
+const SM=["Hold the phone upright at the start, top edge up. Tap Start, hold still for a second, then slide it in a straight line.","Hold still, then slide.","Recording. Slide to the end and hold still. It finishes by itself, or tap Finish.","Done. Tap Reset to measure again."];
+function sAcc(e){
+ const a=e.acceleration;let ax,ay;
+ if(a&&a.x!=null){ax=a.x;ay=a.y}
+ else{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return null;const q=[g.x,g.y,g.z];sg=sg?sg.map((c,i)=>c+(q[i]-c)*.03):q;ax=q[0]-sg[0];ay=q[1]-sg[1]}
+ return sax==="v"?ay:ax;
+}
+function onSlide(e){
+ const A=sAcc(e);if(A==null)return;sGot=true;
+ const t=performance.now(),dt=Math.min(Math.max((t-sT)/1000,.001),.1);sT=t;
+ if(sS===1&&t-sArm>1000&&Math.abs(A)>.25){sS=2;sR=[];sv=sx=sQ=0;$("sst").textContent=SM[2]}
+ if(sS!==2)return;
+ sR.push([A,dt]);sv+=A*dt;sx+=sv*dt;
+ sQ=Math.abs(A)<.12?sQ+dt:0;
+ if(sQ>.6)sFin();else{$("sbig").textContent=sfmt(Math.abs(sx));sdraw()}
+}
+function sFin(){
+ removeEventListener("devicemotion",onSlide);
+ if(sS!==2||sR.length<10){sS=0;sx=0;sui("No movement recorded. Tap Start, wait a second, then slide the phone.");return}
+ const m=sR.reduce((p,r)=>p+r[0],0)/sR.length;let v=0,x=0;
+ sR.forEach(([a,dt])=>{v+=(a-m)*dt;x+=v*dt});
+ sx=x;sS=3;sui();
+}
+function sStop(){removeEventListener("devicemotion",onSlide);if(sS<3)sS=0}
+function sReset(){sStop();sS=0;sx=sv=sQ=0;sR=[];sg=null;sui()}
+function sui(m){
+ $("sgo").textContent=sS===1||sS===2?"Finish":"Start sliding";
+ $("sst").textContent=m||SM[sS];
+ $("sbig").textContent=sfmt(Math.abs(sx));
+ $("sall").innerHTML=sS===3?rows(Math.abs(sx)):"";
+ sdraw();
+}
+function sdraw(){
+ const cv=$("sc"),x=cv.getContext("2d"),d=devicePixelRatio||1,w=cv.width=cv.clientWidth*d,h=cv.height=cv.clientHeight*d;
+ if(!w)return;
+ const V=sax==="v",c=(V?h:w)/2,pc=8*d,p=sx*100;
+ x.fillStyle=css("--mu");x.strokeStyle=css("--mu");x.lineWidth=1.5*d;x.font=`${11*d}px system-ui`;x.textAlign=V?"left":"center";x.textBaseline="middle";
+ for(let u=Math.floor(p-c/pc)-1;u<=p+c/pc+1;u++){
+  const o=V?c+(p-u)*pc:c+(u-p)*pc,n=(u%10===0?28:u%5===0?19:10)*d;
+  x.beginPath();x.moveTo(V?0:o,V?o:0);x.lineTo(V?n:o,V?o:n);x.stroke();
+  if(u%10===0){if(V)x.fillText(u,n+6*d,o);else x.fillText(u,o,n+12*d)}
+ }
+ x.strokeStyle=css("--ac2");x.lineWidth=3*d;x.beginPath();x.moveTo(V?0:c,V?c:0);x.lineTo(V?w:c,V?c:h);x.stroke();
+}
+$("sgo").onclick=async()=>{
+ if(sS===1||sS===2){sFin();return}
+ if(!(await ensure("mot")))return;
+ sReset();sS=1;sArm=sT=performance.now();sGot=false;addEventListener("devicemotion",onSlide);sui();
+ setTimeout(()=>{if(sS===1&&!sGot)sui(navigator.brave?"Brave blocks motion sensors on Android. Open this page in Chrome or Samsung Internet instead.":"No motion sensor data. Allow Motion sensors in your browser’s site settings, then reload the page.")},2000);
+};
+$("sax").onclick=e=>{const a=e.target.dataset.a;if(!a||a===sax)return;sax=a;[...$("sax").children].forEach(b=>b.classList.toggle("on",b===e.target));sReset()};
+$("sr").onclick=()=>sReset();
+$("sunit").onchange=()=>sui();
+
+/* AR: WebXR hit-test measuring (Chrome or Samsung Internet on Android with ARCore) */
+fillSel($("arunit"),"m");
+let arSes=null,arM=null,arLp=null;
+const arf=m=>{const u=$("arunit").value;return bf(m/F[u][1])+" "+u};
+const arIdle="Aim at a surface and wait for the white ring. Tap the screen to place each point.";
+const arLoad=()=>window.THREE?Promise.resolve():(arLp=arLp||new Promise(r=>{const e=document.createElement("script");e.src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";e.onload=e.onerror=r;document.head.appendChild(e)}));
+$("arov").addEventListener("beforexrselect",e=>e.preventDefault());
+function arui(){
+ $("arbig").textContent=arM?arf(arM.d):"0";
+ $("arall").innerHTML=arM?`<div class="card"><div class="r"><span>Horizontal</span><b>${arf(arM.h)}</b></div><div class="r"><span>Vertical</span><b>${arf(arM.v)}</b></div></div>`+rows(arM.d):"";
+ $("arst").textContent=arM?"Done. Tap Start AR to measure again.":"Tap Start AR, point at a surface, wait for the white ring, then tap the screen to place each point.";
+}
+async function arCheck(){
+ let ok=false;try{ok=!!(navigator.xr&&await navigator.xr.isSessionSupported("immersive-ar"))}catch(e){}
+ $("argo").disabled=!ok;
+ if(ok){arLoad();arui()}else $("arst").textContent="AR isn’t available here. It needs Chrome or Samsung Internet on an Android phone with Google Play Services for AR (not iPhone or Firefox). The Camera tab works without it.";
+}
+async function arStart(){
+ await arLoad();
+ if(!window.THREE){$("arst").textContent="Couldn’t load the 3D library. Check your connection and try again.";return}
+ let ses;
+ try{ses=await navigator.xr.requestSession("immersive-ar",{requiredFeatures:["hit-test"],optionalFeatures:["dom-overlay"],domOverlay:{root:$("arov")}})}
+ catch(e){$("arst").textContent="Couldn’t start AR ("+(e.name||"error")+"). Allow the camera, install Google Play Services for AR, then try again.";return}
+ $("arov").hidden=false;arSes=ses;arM=null;
+ const R=new THREE.WebGLRenderer({antialias:true,alpha:true}),sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(),P=[],O=[];
+ R.xr.enabled=true;R.xr.setReferenceSpaceType("local");await R.xr.setSession(ses);
+ const ret=new THREE.Mesh(new THREE.RingGeometry(.06,.08,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff}));ret.matrixAutoUpdate=false;ret.visible=false;sc.add(ret);
+ const hs=await ses.requestHitTestSource({space:await ses.requestReferenceSpace("viewer")});
+ const hud=t=>$("arhud").textContent=t;
+ const clr=()=>{P.length=0;O.forEach(o=>sc.remove(o));O.length=0;arM=null;hud(arIdle)};
+ const upd=()=>{
+  if(P.length<2){hud(P.length?"Tap to place the second point.":arIdle);return}
+  const d=P[0].distanceTo(P[1]),v=Math.abs(P[1].y-P[0].y),h=Math.hypot(P[1].x-P[0].x,P[1].z-P[0].z);
+  arM={d,h,v};hud(arf(d)+"  ·  horizontal "+arf(h)+"  ·  vertical "+arf(v));
+ };
+ ses.addEventListener("select",()=>{
+  if(!ret.visible)return;if(P.length>=2)clr();
+  const p=new THREE.Vector3().setFromMatrixPosition(ret.matrix);P.push(p);
+  const m=new THREE.Mesh(new THREE.SphereGeometry(.012),new THREE.MeshBasicMaterial({color:0x2ee6c5}));m.position.copy(p);sc.add(m);O.push(m);
+  if(P.length===2){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(P),new THREE.LineBasicMaterial({color:0xffffff}));sc.add(l);O.push(l)}
+  upd();
+ });
+ R.setAnimationLoop((t,f)=>{
+  if(f){const h=f.getHitTestResults(hs),pose=h.length&&h[0].getPose(R.xr.getReferenceSpace());ret.visible=!!pose;if(pose)ret.matrix.fromArray(pose.transform.matrix)}
+  R.render(sc,cam);
+ });
+ $("arclr").onclick=clr;$("arexit").onclick=()=>ses.end();
+ ses.addEventListener("end",()=>{R.setAnimationLoop(null);R.dispose();$("arov").hidden=true;arSes=null;arui()});
+ hud(arIdle);
+}
+$("argo").onclick=()=>arSes?arSes.end():arStart();
+$("arunit").onchange=arui;
 
 /* In-page permission popup, shown on button click when access isn't granted yet */
 function modal(t,b,ok,inp,fn){return new Promise(r=>{
